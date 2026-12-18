@@ -3,7 +3,7 @@ import { Router } from "express";
 import { query, queryOne, execute } from "../lib/db";
 import { requireAuth } from "../lib/auth";
 import { ok, created, fail, serverError, qp, qpInt } from "../lib/http";
-import { sendPropertyEnquiryNotification, sendContactConfirmation, sendContactNotification } from "../lib/email";
+import { sendPropertyEnquiryNotification, sendContactConfirmation, sendContactNotification, sendEmail } from "../lib/email";
 import { appConfig } from "../config";
 import type { Enquiry } from "../types";
 
@@ -105,6 +105,48 @@ enquiriesRouter.get("/", requireAuth, async (req, res) => {
     return ok(res, { items, total, page, pageSize, totalPages: Math.ceil(total / pageSize) });
   } catch (error) {
     return serverError(res, "GET /api/enquiries", error);
+  }
+});
+
+// ── POST /api/enquiries/:id/reply — send email reply to enquirer (admin) ──────
+// MUST be registered before /:id routes so Express doesn't match "reply" as an id
+enquiriesRouter.post("/:id/reply", requireAuth, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const { subject, message } = (req.body ?? {}) as { subject?: string; message?: string };
+
+    if (!subject?.trim()) return fail(res, "Subject is required.");
+    if (!message?.trim()) return fail(res, "Message body is required.");
+
+    const row = await queryOne<{ email: string; first_name: string; last_name: string }>(
+      "SELECT email, first_name, last_name FROM enquiries WHERE id = ? LIMIT 1",
+      [id]
+    );
+    if (!row) return fail(res, "Enquiry not found.", 404);
+
+    await sendEmail({
+      to:      row.email,
+      subject: subject.trim(),
+      html: `
+        <div style="font-family:sans-serif;color:#ccc;font-size:15px;line-height:1.7;">
+          <p>Hi ${row.first_name},</p>
+          <div style="white-space:pre-wrap;">${message.trim().replace(/\n/g, "<br/>")}</div>
+          <p style="margin-top:28px;color:#555;font-size:12px;">
+            Diamond Luxury Real Estate · Dubai, UAE
+          </p>
+        </div>`,
+      text: message.trim(),
+    });
+
+    // Auto-advance status to "contacted" if still "new"
+    await execute(
+      "UPDATE enquiries SET status = 'contacted' WHERE id = ? AND status = 'new'",
+      [id]
+    );
+
+    return ok(res, undefined, 200, "Reply sent.");
+  } catch (error) {
+    return serverError(res, "POST /api/enquiries/:id/reply", error);
   }
 });
 
