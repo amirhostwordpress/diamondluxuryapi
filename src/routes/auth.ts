@@ -2,7 +2,7 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { queryOne } from "../lib/db";
-import { signToken, setAuthCookie, clearAuthCookie } from "../lib/auth";
+import { signToken, setAuthCookie, clearAuthCookie, requireAuth } from "../lib/auth";
 import { ok, fail, serverError } from "../lib/http";
 import type { AdminUser } from "../types";
 
