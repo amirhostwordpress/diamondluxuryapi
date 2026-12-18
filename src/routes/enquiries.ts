@@ -3,7 +3,7 @@ import { Router } from "express";
 import { query, queryOne, execute } from "../lib/db";
 import { requireAuth } from "../lib/auth";
 import { ok, created, fail, serverError, qp, qpInt } from "../lib/http";
-import { sendPropertyEnquiryNotification, sendContactConfirmation } from "../lib/email";
+import { sendPropertyEnquiryNotification, sendContactConfirmation, sendContactNotification } from "../lib/email";
 import { appConfig } from "../config";
 import type { Enquiry } from "../types";
 
@@ -47,17 +47,21 @@ enquiriesRouter.post("/", async (req, res) => {
       message: message?.trim() || undefined,
     };
 
+    // Send emails fire-and-forget — never delay or fail the HTTP response
     if (propId && propertyTitle) {
-      await Promise.allSettled([
+      Promise.allSettled([
         sendPropertyEnquiryNotification({
           ...data,
           propertyTitle,
           propertyUrl: `${appConfig.siteUrl}/properties/${propId}`,
         }),
         sendContactConfirmation(data),
-      ]);
+      ]).catch(() => {});
     } else {
-      await Promise.allSettled([sendContactConfirmation(data)]);
+      Promise.allSettled([
+        sendContactNotification(data),
+        sendContactConfirmation(data),
+      ]).catch(() => {});
     }
 
     return created(res, { id: result.insertId });

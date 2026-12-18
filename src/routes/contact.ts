@@ -55,10 +55,11 @@ contactRouter.post("/", async (req, res) => {
       message:   message?.trim() || undefined,
     };
 
-    await Promise.allSettled([
+    // ── Send emails (fire-and-forget — never delay or fail the HTTP response) ──
+    Promise.allSettled([
       sendContactNotification(data),
       sendContactConfirmation(data),
-    ]);
+    ]).catch(() => {/* already settled — no-op */});
 
     return ok(res, undefined, 201, "Your enquiry has been received. We'll be in touch within 24 hours.");
   } catch (error) {
