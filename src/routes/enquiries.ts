@@ -3,8 +3,8 @@ import { Router } from "express";
 import { query, queryOne, execute } from "../lib/db";
 import { requireAuth } from "../lib/auth";
 import { ok, created, fail, serverError, qp, qpInt } from "../lib/http";
-import { sendPropertyEnquiryNotification, sendContactConfirmation, sendContactNotification, sendEmail } from "../lib/email";
-import { appConfig } from "../config";
+import { sendPropertyEnquiryNotification, sendContactConfirmation, sendContactNotification, sendEmail, layout } from "../lib/email";
+import { appConfig, emailConfig } from "../config";
 import type { Enquiry } from "../types";
 
 export const enquiriesRouter = Router();
@@ -56,12 +56,24 @@ enquiriesRouter.post("/", async (req, res) => {
           propertyUrl: `${appConfig.siteUrl}/properties/${propId}`,
         }),
         sendContactConfirmation(data),
-      ]).catch(() => {});
+      ]).then((results) => {
+        results.forEach((r, i) => {
+          if (r.status === "rejected") {
+            console.error(`[email] property enquiry send #${i} failed:`, r.reason);
+          }
+        });
+      });
     } else {
       Promise.allSettled([
         sendContactNotification(data),
         sendContactConfirmation(data),
-      ]).catch(() => {});
+      ]).then((results) => {
+        results.forEach((r, i) => {
+          if (r.status === "rejected") {
+            console.error(`[email] contact notification send #${i} failed:`, r.reason);
+          }
+        });
+      });
     }
 
     return created(res, { id: result.insertId });
@@ -124,18 +136,17 @@ enquiriesRouter.post("/:id/reply", requireAuth, async (req, res) => {
     );
     if (!row) return fail(res, "Enquiry not found.", 404);
 
+    const replyBody = `
+      <h2 style="color:#c9a85c;margin-top:0;">Message from Diamond Luxury Real Estate</h2>
+      <p style="color:#ccc;">Hi ${row.first_name},</p>
+      <div style="margin-top:16px;padding:20px;background:#1a1a1a;border-radius:6px;border-left:3px solid #c9a85c;color:#ccc;white-space:pre-wrap;line-height:1.8;">${message.trim().replace(/\n/g, "<br/>")}</div>
+      <p style="margin-top:28px;color:#555;font-size:13px;">This message was sent by a member of our team. You can reply directly to this email to continue the conversation.</p>`;
+
     await sendEmail({
       to:      row.email,
       subject: subject.trim(),
-      html: `
-        <div style="font-family:sans-serif;color:#ccc;font-size:15px;line-height:1.7;">
-          <p>Hi ${row.first_name},</p>
-          <div style="white-space:pre-wrap;">${message.trim().replace(/\n/g, "<br/>")}</div>
-          <p style="margin-top:28px;color:#555;font-size:12px;">
-            Diamond Luxury Real Estate · Dubai, UAE
-          </p>
-        </div>`,
-      text: message.trim(),
+      html:    layout(replyBody),
+      text:    message.trim(),
     });
 
     // Auto-advance status to "contacted" if still "new"

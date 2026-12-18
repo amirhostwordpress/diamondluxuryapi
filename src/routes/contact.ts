@@ -59,7 +59,13 @@ contactRouter.post("/", async (req, res) => {
     Promise.allSettled([
       sendContactNotification(data),
       sendContactConfirmation(data),
-    ]).catch(() => {/* already settled — no-op */});
+    ]).then((results) => {
+      results.forEach((r, i) => {
+        if (r.status === "rejected") {
+          console.error(`[email] contact send #${i} failed:`, r.reason);
+        }
+      });
+    });
 
     return ok(res, undefined, 201, "Your enquiry has been received. We'll be in touch within 24 hours.");
   } catch (error) {

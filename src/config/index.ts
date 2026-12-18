@@ -91,8 +91,20 @@ export const jwtConfig = {
 // ── App / Frontend ────────────────────────────────────────────────────────────
 // siteUrl points at the public frontend (used to build links in emails).
 // Reads SITE_URL, falling back to NEXT_PUBLIC_SITE_URL for convenience.
+const resolvedSiteUrl = optional("SITE_URL", optional("NEXT_PUBLIC_SITE_URL", "http://localhost:3000"));
+
+if (
+  process.env.NODE_ENV === "production" &&
+  resolvedSiteUrl === "http://localhost:3000"
+) {
+  console.warn(
+    "[config] WARNING: SITE_URL is not set. Email links will point to localhost:3000. " +
+    "Set SITE_URL to your public frontend URL in production."
+  );
+}
+
 export const appConfig = {
-  siteUrl:  optional("SITE_URL", optional("NEXT_PUBLIC_SITE_URL", "http://localhost:3000")),
+  siteUrl:  resolvedSiteUrl,
   siteName: optional("SITE_NAME", optional("NEXT_PUBLIC_SITE_NAME", "Diamond Luxury Real Estate")),
   nodeEnv:  optional("NODE_ENV", "development"),
 };
