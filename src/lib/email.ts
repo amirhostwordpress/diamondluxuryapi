@@ -125,7 +125,7 @@ export async function sendContactNotification(data: ContactFormData): Promise<vo
     <p style="margin-top:28px;"><a href="${appConfig.siteUrl}/admin/enquiries" style="display:inline-block;padding:12px 24px;background:#c9a85c;color:#000;text-decoration:none;border-radius:4px;font-weight:600;">View in Admin</a></p>`;
 
   await sendEmail({
-    to:      emailConfig.adminEmail,
+    to:      "info@diamondluxuryrealestate.ae",
     subject: `New Enquiry from ${data.firstName} ${data.lastName} — ${interestLabel}`,
     html:    layout(body),
     replyTo: data.email,
@@ -192,7 +192,7 @@ export async function sendPropertyEnquiryNotification(
     ${data.message ? `<div style="margin-top:20px;padding:16px;background:#1a1a1a;border-radius:6px;"><p style="margin:0;color:#ccc;">${data.message}</p></div>` : ""}`;
 
   await sendEmail({
-    to:      emailConfig.adminEmail,
+    to:      "info@diamondluxuryrealestate.ae",
     subject: `Property Enquiry: ${data.propertyTitle}`,
     html:    layout(body),
     replyTo: data.email,
