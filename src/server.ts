@@ -63,6 +63,28 @@ app.get("/api/health", (_req: Request, res: Response) => {
   });
 });
 
+// ── SMTP diagnostic (temporary — returns send result directly in response) ────
+app.get("/api/email-test", async (_req: Request, res: Response) => {
+  try {
+    const { sendEmail } = await import("./lib/email");
+    const { emailConfig } = await import("./config");
+    await sendEmail({
+      to:      "info@diamondluxuryrealestate.ae",
+      subject: "SMTP Test — Diamond Luxury Backend",
+      html:    "<p>SMTP is working. This is a test from the email-test diagnostic endpoint.</p>",
+      text:    "SMTP is working.",
+    });
+    res.json({
+      success: true,
+      smtpUser: emailConfig.user || "(not set)",
+      message: "Email sent successfully to info@diamondluxuryrealestate.ae",
+    });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    res.status(500).json({ success: false, error: msg });
+  }
+});
+
 // ── Rate limiting for public write endpoints ──────────────────────────────────
 // Throttle spammy public POSTs (contact form, enquiries, newsletter signups).
 // Only non-GET requests are counted, so admin reads stay unaffected.
