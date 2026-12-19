@@ -3,7 +3,7 @@ import { Router } from "express";
 import { query, queryOne, execute } from "../lib/db";
 import { requireAuth } from "../lib/auth";
 import { ok, created, fail, serverError, qp, qpInt } from "../lib/http";
-import { sendPropertyEnquiryNotification, sendContactConfirmation, sendContactNotification, sendEmail, layout } from "../lib/email";
+import { sendPropertyEnquiryNotification, sendContactConfirmation, sendContactNotification, sendEmail, layout, escapeHtml } from "../lib/email";
 import { appConfig, emailConfig } from "../config";
 import type { Enquiry } from "../types";
 
@@ -138,8 +138,8 @@ enquiriesRouter.post("/:id/reply", requireAuth, async (req, res) => {
 
     const replyBody = `
       <h2 style="color:#c9a85c;margin-top:0;">Message from Diamond Luxury Real Estate</h2>
-      <p style="color:#ccc;">Hi ${row.first_name},</p>
-      <div style="margin-top:16px;padding:20px;background:#1a1a1a;border-radius:6px;border-left:3px solid #c9a85c;color:#ccc;white-space:pre-wrap;line-height:1.8;">${message.trim().replace(/\n/g, "<br/>")}</div>
+      <p style="color:#ccc;">Hi ${escapeHtml(row.first_name)},</p>
+      <div style="margin-top:16px;padding:20px;background:#1a1a1a;border-radius:6px;border-left:3px solid #c9a85c;color:#ccc;white-space:pre-wrap;line-height:1.8;">${escapeHtml(message!.trim()).replace(/\n/g, "<br/>")}</div>
       <p style="margin-top:28px;color:#555;font-size:13px;">This message was sent by a member of our team. You can reply directly to this email to continue the conversation.</p>`;
 
     await sendEmail({

@@ -55,17 +55,16 @@ contactRouter.post("/", async (req, res) => {
       message:   message?.trim() || undefined,
     };
 
-    // ── Send emails — log success/failure to console ──────────────────────────
-    const emailResults = await Promise.allSettled([
+    // ── Send emails fire-and-forget — never delay or fail the HTTP response ───
+    Promise.allSettled([
       sendContactNotification(data),
       sendContactConfirmation(data),
-    ]);
-    emailResults.forEach((r, i) => {
-      if (r.status === "rejected") {
-        console.error(`[email] contact send #${i} failed:`, r.reason);
-      } else {
-        console.log(`[email] contact send #${i} ok`);
-      }
+    ]).then((results) => {
+      results.forEach((r, i) => {
+        if (r.status === "rejected") {
+          console.error(`[email] contact send #${i} failed:`, r.reason);
+        }
+      });
     });
 
     return ok(res, undefined, 201, "Your enquiry has been received. We'll be in touch within 24 hours.");

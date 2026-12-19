@@ -25,6 +25,25 @@ function createTransporter(): Transporter {
 const mailer: Transporter =
   globalThis._mailer ?? (globalThis._mailer = createTransporter());
 
+// ── Startup verification ──────────────────────────────────────────────────────
+// Called once at boot so a misconfigured SMTP (wrong port/TLS/credentials)
+// fails loudly at startup instead of silently at send time.
+export async function verifyMailer(): Promise<void> {
+  await mailer.verify();
+}
+
+// ── HTML escaping ─────────────────────────────────────────────────────────────
+// User-supplied values are interpolated into email HTML; escape them to prevent
+// markup/HTML injection into the notification templates.
+export function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 // ── Generic send ──────────────────────────────────────────────────────────────
 interface SendOptions {
   to:      string | string[];
@@ -111,16 +130,16 @@ export async function sendContactNotification(data: ContactFormData): Promise<vo
   const body = `
     <h2 style="color:#c9a85c;margin-top:0;">New Enquiry Received</h2>
     <table cellpadding="0" cellspacing="0" style="width:100%;">
-      <tr><td style="padding:8px 0;color:#888;width:140px;">Name</td><td style="padding:8px 0;color:#fff;">${data.firstName} ${data.lastName}</td></tr>
-      <tr><td style="padding:8px 0;color:#888;">Email</td><td style="padding:8px 0;"><a href="mailto:${data.email}" style="color:#c9a85c;">${data.email}</a></td></tr>
-      ${data.phone ? `<tr><td style="padding:8px 0;color:#888;">Phone</td><td style="padding:8px 0;color:#fff;">${data.phone}</td></tr>` : ""}
-      <tr><td style="padding:8px 0;color:#888;">Interest</td><td style="padding:8px 0;color:#fff;">${interestLabel}</td></tr>
-      ${data.budget ? `<tr><td style="padding:8px 0;color:#888;">Budget</td><td style="padding:8px 0;color:#fff;">${data.budget}</td></tr>` : ""}
+      <tr><td style="padding:8px 0;color:#888;width:140px;">Name</td><td style="padding:8px 0;color:#fff;">${escapeHtml(data.firstName)} ${escapeHtml(data.lastName)}</td></tr>
+      <tr><td style="padding:8px 0;color:#888;">Email</td><td style="padding:8px 0;"><a href="mailto:${escapeHtml(data.email)}" style="color:#c9a85c;">${escapeHtml(data.email)}</a></td></tr>
+      ${data.phone ? `<tr><td style="padding:8px 0;color:#888;">Phone</td><td style="padding:8px 0;color:#fff;">${escapeHtml(data.phone)}</td></tr>` : ""}
+      <tr><td style="padding:8px 0;color:#888;">Interest</td><td style="padding:8px 0;color:#fff;">${escapeHtml(interestLabel)}</td></tr>
+      ${data.budget ? `<tr><td style="padding:8px 0;color:#888;">Budget</td><td style="padding:8px 0;color:#fff;">${escapeHtml(data.budget)}</td></tr>` : ""}
     </table>
     ${data.message ? `
     <div style="margin-top:20px;padding:16px;background:#1a1a1a;border-radius:6px;border-left:3px solid #c9a85c;">
       <p style="margin:0 0 8px;color:#888;font-size:13px;text-transform:uppercase;letter-spacing:1px;">Message</p>
-      <p style="margin:0;color:#ccc;">${data.message.replace(/\n/g, "<br/>")}</p>
+      <p style="margin:0;color:#ccc;">${escapeHtml(data.message).replace(/\n/g, "<br/>")}</p>
     </div>` : ""}
     <p style="margin-top:28px;"><a href="${appConfig.siteUrl}/admin/enquiries" style="display:inline-block;padding:12px 24px;background:#c9a85c;color:#000;text-decoration:none;border-radius:4px;font-weight:600;">View in Admin</a></p>`;
 
@@ -135,7 +154,7 @@ export async function sendContactNotification(data: ContactFormData): Promise<vo
 // ── Contact-form confirmation (to client) ─────────────────────────────────────
 export async function sendContactConfirmation(data: ContactFormData): Promise<void> {
   const body = `
-    <h2 style="color:#c9a85c;margin-top:0;">Thank You, ${data.firstName}!</h2>
+    <h2 style="color:#c9a85c;margin-top:0;">Thank You, ${escapeHtml(data.firstName)}!</h2>
     <p style="color:#ccc;">We've received your enquiry and one of our specialists will be in touch within <strong style="color:#fff;">24 hours</strong>.</p>
     <p style="color:#ccc;">In the meantime, feel free to browse our latest properties:</p>
     <p style="margin-top:24px;">
@@ -181,15 +200,15 @@ export async function sendPropertyEnquiryNotification(
     <h2 style="color:#c9a85c;margin-top:0;">Property Enquiry Received</h2>
     <div style="padding:16px;background:#1a1a1a;border-radius:6px;margin-bottom:20px;border-left:3px solid #c9a85c;">
       <p style="margin:0;color:#888;font-size:12px;text-transform:uppercase;letter-spacing:1px;">Property</p>
-      <p style="margin:4px 0 0;"><a href="${data.propertyUrl}" style="color:#c9a85c;font-size:16px;font-weight:600;">${data.propertyTitle}</a></p>
+      <p style="margin:4px 0 0;"><a href="${escapeHtml(data.propertyUrl)}" style="color:#c9a85c;font-size:16px;font-weight:600;">${escapeHtml(data.propertyTitle)}</a></p>
     </div>
     <table cellpadding="0" cellspacing="0" style="width:100%;">
-      <tr><td style="padding:8px 0;color:#888;width:140px;">Client</td><td style="padding:8px 0;color:#fff;">${data.firstName} ${data.lastName}</td></tr>
-      <tr><td style="padding:8px 0;color:#888;">Email</td><td style="padding:8px 0;"><a href="mailto:${data.email}" style="color:#c9a85c;">${data.email}</a></td></tr>
-      ${data.phone ? `<tr><td style="padding:8px 0;color:#888;">Phone</td><td style="padding:8px 0;color:#fff;">${data.phone}</td></tr>` : ""}
-      ${data.budget ? `<tr><td style="padding:8px 0;color:#888;">Budget</td><td style="padding:8px 0;color:#fff;">${data.budget}</td></tr>` : ""}
+      <tr><td style="padding:8px 0;color:#888;width:140px;">Client</td><td style="padding:8px 0;color:#fff;">${escapeHtml(data.firstName)} ${escapeHtml(data.lastName)}</td></tr>
+      <tr><td style="padding:8px 0;color:#888;">Email</td><td style="padding:8px 0;"><a href="mailto:${escapeHtml(data.email)}" style="color:#c9a85c;">${escapeHtml(data.email)}</a></td></tr>
+      ${data.phone ? `<tr><td style="padding:8px 0;color:#888;">Phone</td><td style="padding:8px 0;color:#fff;">${escapeHtml(data.phone)}</td></tr>` : ""}
+      ${data.budget ? `<tr><td style="padding:8px 0;color:#888;">Budget</td><td style="padding:8px 0;color:#fff;">${escapeHtml(data.budget)}</td></tr>` : ""}
     </table>
-    ${data.message ? `<div style="margin-top:20px;padding:16px;background:#1a1a1a;border-radius:6px;"><p style="margin:0;color:#ccc;">${data.message}</p></div>` : ""}`;
+    ${data.message ? `<div style="margin-top:20px;padding:16px;background:#1a1a1a;border-radius:6px;"><p style="margin:0;color:#ccc;">${escapeHtml(data.message)}</p></div>` : ""}`;
 
   await sendEmail({
     to:      emailConfig.adminEmail,
